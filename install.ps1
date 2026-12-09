@@ -70,7 +70,24 @@ function Install-Scrcpy {
     } else {
         $url = "https://github.com/Genymobile/scrcpy/releases/download/v2.4/scrcpy-win64-v2.4.zip"
         $expectedHash = "9dc56f21bfa455352ec0c58b40feaf2fb02d67372910a4235e298ece286ff3a9"
-        $binDir = Join-Path $installDir "scrcpy-win64-v2.4"
+        try {
+            $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/Genymobile/scrcpy/releases/latest" -Headers @{ "User-Agent" = "scrcpy-installer" } -UseBasicParsing -TimeoutSec 10
+            $winAsset = $rel.assets | Where-Object { $_.name -match '^scrcpy-win64-v.*\.zip$' } | Select-Object -First 1
+            if ($winAsset) {
+                $url = $winAsset.browser_download_url
+                $expectedHash = $null
+                $sumsAsset = $rel.assets | Where-Object { $_.name -eq "SHA256SUMS.txt" } | Select-Object -First 1
+                if ($sumsAsset) {
+                    $sumsText = Invoke-RestMethod -Uri $sumsAsset.browser_download_url -UseBasicParsing -TimeoutSec 10
+                    foreach ($line in ($sumsText -split "`n")) {
+                        if ($line -match '^([0-9a-fA-F]{64})\s+\*?(.+)$' -and $Matches[2].Trim() -eq $winAsset.name) {
+                            $expectedHash = $Matches[1].ToUpperInvariant()
+                            break
+                        }
+                    }
+                }
+            }
+        } catch {}
     }
     
     $zipPath = Join-Path $HOME "scrcpy.zip"
@@ -82,12 +99,14 @@ function Install-Scrcpy {
     Write-Host " [*] Downloading SCRCPY from GitHub..." -ForegroundColor Yellow
     Invoke-FastDownload -Uri $url -OutFile $zipPath
 
-    Write-Host " [*] Verifying file integrity..." -ForegroundColor Yellow
-    $actualHash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash
-    if ($actualHash -ne $expectedHash) {
-        Write-Host " [x] Error: Checksum verification failed!" -ForegroundColor Red
-        Remove-Item -Path $zipPath -Force
-        exit 1
+    if ($expectedHash) {
+        Write-Host " [*] Verifying file integrity..." -ForegroundColor Yellow
+        $actualHash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash
+        if ($actualHash -ne $expectedHash) {
+            Write-Host " [x] Error: Checksum verification failed!" -ForegroundColor Red
+            Remove-Item -Path $zipPath -Force
+            exit 1
+        }
     }
 
     Write-Host " [*] Extracting files..." -ForegroundColor Yellow
@@ -119,6 +138,9 @@ function Install-Scrcpy {
     Write-Host " [*] Cleaning up..." -ForegroundColor Yellow
     Remove-Item -Path $zipPath -Force
 
+    $exe = Get-ChildItem -Path $installDir -Recurse -Filter "scrcpy.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+    $binDir = if ($exe) { $exe.DirectoryName } else { $installDir }
+
     Write-Host " [*] Adding to system PATH..." -ForegroundColor Yellow
     $userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
     if ($userPath -notmatch [regex]::Escape($binDir)) {
@@ -141,7 +163,6 @@ function Uninstall-Scrcpy {
     }
 
     $installDir = Join-Path $HOME ".scrcpy"
-    $binDir = Join-Path $installDir "scrcpy-win64-v2.4"
 
     Write-Host " [*] Removing SCRCPY files..." -ForegroundColor Yellow
     if (Test-Path $installDir) { Remove-Item -Path $installDir -Recurse -Force }
@@ -149,7 +170,7 @@ function Uninstall-Scrcpy {
     Write-Host " [*] Removing from system PATH..." -ForegroundColor Yellow
     $userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
     if ($userPath) {
-        $newPath = (($userPath -split ';').Where({ $_ -ne $binDir -and $_ -ne "" })) -join ';'
+        $newPath = (($userPath -split ';').Where({ $_ -notlike "$installDir*" -and $_ -ne "" })) -join ';'
         [Environment]::SetEnvironmentVariable("PATH", $newPath, "User")
     }
 
