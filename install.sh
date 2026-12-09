@@ -13,9 +13,21 @@ install_scrcpy() {
     if [[ "$OSTYPE" == "darwin"* ]]; then
         echo -e "\e[33m [*] Installing scrcpy via Homebrew...\e[0m"
         brew install scrcpy
-    else
+    elif command -v apt-get >/dev/null 2>&1; then
         echo -e "\e[33m [*] Installing scrcpy via APT...\e[0m"
         sudo apt-get update && sudo apt-get install -y scrcpy
+    elif command -v dnf >/dev/null 2>&1; then
+        echo -e "\e[33m [*] Installing scrcpy via DNF...\e[0m"
+        sudo dnf install -y scrcpy
+    elif command -v pacman >/dev/null 2>&1; then
+        echo -e "\e[33m [*] Installing scrcpy via Pacman...\e[0m"
+        sudo pacman -Sy --noconfirm scrcpy
+    elif command -v zypper >/dev/null 2>&1; then
+        echo -e "\e[33m [*] Installing scrcpy via Zypper...\e[0m"
+        sudo zypper install -y scrcpy
+    else
+        echo -e "\e[31m [x] No supported package manager found (apt, dnf, pacman, zypper).\e[0m"
+        exit 1
     fi
     echo -e "\e[32m [v] Successfully installed SCRCPY!\e[0m"
 }
@@ -24,9 +36,21 @@ uninstall_scrcpy() {
     if [[ "$OSTYPE" == "darwin"* ]]; then
         echo -e "\e[33m [*] Uninstalling scrcpy via Homebrew...\e[0m"
         brew uninstall scrcpy
-    else
+    elif command -v apt-get >/dev/null 2>&1; then
         echo -e "\e[33m [*] Uninstalling scrcpy via APT...\e[0m"
         sudo apt-get remove -y scrcpy
+    elif command -v dnf >/dev/null 2>&1; then
+        echo -e "\e[33m [*] Uninstalling scrcpy via DNF...\e[0m"
+        sudo dnf remove -y scrcpy
+    elif command -v pacman >/dev/null 2>&1; then
+        echo -e "\e[33m [*] Uninstalling scrcpy via Pacman...\e[0m"
+        sudo pacman -R --noconfirm scrcpy
+    elif command -v zypper >/dev/null 2>&1; then
+        echo -e "\e[33m [*] Uninstalling scrcpy via Zypper...\e[0m"
+        sudo zypper remove -y scrcpy
+    else
+        echo -e "\e[31m [x] No supported package manager found (apt, dnf, pacman, zypper).\e[0m"
+        exit 1
     fi
     echo -e "\e[32m [v] Successfully uninstalled SCRCPY!\e[0m"
 }
